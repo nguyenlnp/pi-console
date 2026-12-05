@@ -56,11 +56,18 @@ export function writePrivateFile(file, content) {
   });
 }
 
-/** Owner and access list of each path as SDDL (null where it cannot be read), and this user's SID: one PowerShell run. */
+/**
+ * Owner and access list of each path as SDDL (null where it cannot be read, with the reason in `errors`), and this
+ * user's SID: one PowerShell run. .NET is called directly rather than Get-Acl, which needs a module that can fail to
+ * load (another PowerShell's module folder first on PSModulePath, as when Node is started from PowerShell 7).
+ */
 export function windowsSecurity(files) {
   const script =
-    "$ErrorActionPreference = 'Stop'; $r = @{ sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value; sddl = @{} }; " +
-    "foreach ($f in ($env:PI_CONSOLE_FILES -split \"`n\")) { try { $r.sddl[$f] = (Get-Acl -LiteralPath $f).Sddl } catch { $r.sddl[$f] = $null } }; " +
+    "$ErrorActionPreference = 'Stop'; $sec = [Security.AccessControl.AccessControlSections]'Owner, Group, Access'; " +
+    '$r = @{ sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value; sddl = @{}; errors = @{} }; ' +
+    "foreach ($f in ($env:PI_CONSOLE_FILES -split \"`n\")) { try { " +
+    '$acl = if ([IO.Directory]::Exists($f)) { [IO.Directory]::GetAccessControl($f, $sec) } else { [IO.File]::GetAccessControl($f, $sec) }; ' +
+    '$r.sddl[$f] = $acl.GetSecurityDescriptorSddlForm($sec) } catch { $r.sddl[$f] = $null; $r.errors[$f] = $_.Exception.Message } }; ' +
     '$r | ConvertTo-Json -Compress';
   // paths go in through the environment, never through the command line
   const out = execFileSync(POWERSHELL(), ['-NoProfile', '-NonInteractive', '-Command', script], {
@@ -126,6 +133,18 @@ export function sddlProblem(sddl, sid) {
   if (d.nullDacl) return 'has no access list, so everyone can open it';
   const others = [...new Set(d.aces.filter((a) => !NOT_ALLOW.has(a.type) && ![...TRUSTED(sid), 'CO'].includes(a.trustee)).map((a) => a.trustee))];
   return others.length ? `can be opened by other accounts (${others.join(', ')})` : null;
+}
+
+/** sddlProblem for each path, with the reason added when its permissions could not be read. */
+export function windowsProblems(files) {
+  const { sid, sddl, errors = {} } = windowsSecurity(files);
+  return Object.fromEntries(
+    files.map((f) => {
+      const problem = sddlProblem(sddl[f], sid);
+      const detail = sddl[f] ? (parseSddl(sddl[f]) ? null : sddl[f]) : errors[f];
+      return [f, problem && detail ? `${problem} (${detail})` : problem];
+    }),
+  );
 }
 
 /** Why a POSIX file or folder with this stat is not private to user `uid`, or null. */

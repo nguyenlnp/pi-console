@@ -33,13 +33,35 @@ test('writePrivateFile makes a file that only this user can open, and never reus
   acl.writePrivateFile(f, 'abc\n');
   assert.equal(fs.readFileSync(f, 'utf8'), 'abc\n');
   if (process.platform === 'win32') {
-    const { sid, sddl } = acl.windowsSecurity([f]);
-    assert.equal(acl.sddlProblem(sddl[f], sid), null);
+    assert.equal(acl.windowsProblems([f])[f], null);
   } else {
     assert.equal(acl.posixProblem(fs.statSync(f), process.getuid()), null);
   }
   assert.throws(() => acl.writePrivateFile(f, 'other'));
   assert.equal(fs.readFileSync(f, 'utf8'), 'abc\n');
+});
+
+test('permissions are read even when PSModulePath lists another PowerShell first', { skip: process.platform !== 'win32' && 'Windows only' }, () => {
+  // as when Node is started from PowerShell 7 (GitHub's Windows runners): Windows PowerShell 5.1 then finds
+  // PowerShell 7's Microsoft.PowerShell.Security first and cannot load it
+  const mods = path.join(root, 'ps7-modules');
+  const sec = path.join(mods, 'Microsoft.PowerShell.Security');
+  fs.mkdirSync(sec, { recursive: true });
+  // like PowerShell 7's own manifest: a low PowerShellVersion, and a .NET Core assembly 5.1 cannot load
+  fs.writeFileSync(
+    path.join(sec, 'Microsoft.PowerShell.Security.psd1'),
+    "@{ ModuleVersion = '7.0.0.0'; PowerShellVersion = '3.0'; CompatiblePSEditions = @('Core'); NestedModules = @('Microsoft.PowerShell.Security.dll'); CmdletsToExport = @('Get-Acl') }\n",
+  );
+  fs.writeFileSync(path.join(sec, 'Microsoft.PowerShell.Security.dll'), 'not a .NET Framework assembly');
+  const f = path.join(root, 'ps7-test');
+  const saved = process.env.PSModulePath;
+  process.env.PSModulePath = `${mods};${saved ?? ''}`;
+  try {
+    acl.writePrivateFile(f, 'x');
+    assert.equal(acl.windowsProblems([f])[f], null);
+  } finally {
+    process.env.PSModulePath = saved;
+  }
 });
 
 test('posixProblem: owner and mode', () => {

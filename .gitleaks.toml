@@ -1,0 +1,11 @@
+# gitleaks (CI secret scan): the default rules, minus the made-up keys the server tests use to check masking.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Made-up keys in server tests"
+regexes = [
+  '''gsk_test_0123456789abcd''',
+  '''sk-live-secret-1234567''',
+  '''qtok-9876543''',
+]

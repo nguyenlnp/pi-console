@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { paths } from './util.mjs';
-import { currentSid, lockDown, posixProblem, sddlProblem, windowsSecurity, writePrivateFile } from './acl.mjs';
+import { currentSid, lockDown, posixProblem, windowsProblems, writePrivateFile } from './acl.mjs';
 
 const TOKEN_RE = /^[0-9a-f]{64}$/;
 export const tokenFile = () => path.join(paths.dataDir, 'token');
@@ -50,11 +50,11 @@ function readToken(file) {
       // locked from the check to the read, so the file cannot be swapped in between
       fd = openLocked(file, fs.constants.O_RDONLY);
     } catch (e) {
-      if (e.code === 'ENOENT') return { token: null, dirProblem: checkWindows([paths.dataDir])[paths.dataDir] };
+      if (e.code === 'ENOENT') return { token: null, dirProblem: windowsProblems([paths.dataDir])[paths.dataDir] };
       throw e;
     }
     try {
-      const problems = checkWindows([paths.dataDir, file]);
+      const problems = windowsProblems([paths.dataDir, file]);
       return { token: fs.readFileSync(fd, 'utf8').trim(), problem: problems[file], dirProblem: problems[paths.dataDir] };
     } finally {
       fs.closeSync(fd);
@@ -74,11 +74,6 @@ function readToken(file) {
   } finally {
     fs.closeSync(fd);
   }
-}
-
-function checkWindows(files) {
-  const { sid, sddl } = windowsSecurity(files);
-  return Object.fromEntries(files.map((f) => [f, sddlProblem(sddl[f], sid)]));
 }
 
 // a new token is re-read after it is linked; a file that keeps vanishing (another account deleting it) is an error
