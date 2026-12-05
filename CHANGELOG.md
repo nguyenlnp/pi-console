@@ -5,10 +5,20 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-## 0.1.0 - not released yet
+## 0.1.1 - 2026-12-05
 
-First public release. Built and tested on Windows; the macOS and Linux code paths are covered by tests with faked
-tools but have not been run on those systems yet.
+First published release: 0.1.0 with the fix below.
+
+### Fixed
+
+- The desktop app no longer makes a missing data folder itself before it starts the server. It used to, to open its
+  log there, and the folder then got its parent folder's permissions instead of being private to you. The access token
+  in it was still checked and private. The server now makes the folder, private from the start.
+
+## 0.1.0 - 2026-12-05 (tagged and built, not published)
+
+First public version. Tested on Windows. The macOS and Linux code paths are covered by tests with faked tools but have
+not been run on those systems yet.
 
 ### Added
 
@@ -20,8 +30,8 @@ tools but have not been run on those systems yet.
 - Editors for Pi's settings, custom endpoints (`models.json`), MCP servers and skills.
 - Plugins for private features (`PI_CONSOLE_PLUGINS`).
 - Two themes, Neutral and nguyenlnp, each with night mode.
-- Desktop app (Tauri v2) that starts and stops the local server: a Windows installer, and macOS and Linux bundle
-  targets that have not been built yet.
+- Desktop app (Tauri v2) that starts and stops the local server: a Windows installer, and macOS (Apple Silicon) and
+  Linux (x64) bundles that have not been run on those systems yet.
 - Local API protected by an access token, Host, Origin and CSP checks.
 
 ### Known limits

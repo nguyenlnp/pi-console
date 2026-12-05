@@ -1,6 +1,6 @@
 [package]
 name = "pi-console"
-version = "0.1.0"
+version = "0.1.1"
 description = "Unofficial desktop console for the Pi coding agent"
 license = "MIT"
 authors = ["nguyenlnp"]

@@ -1,6 +1,6 @@
 # Pi Console
 
-A desktop console for the [Pi coding agent](https://pi.dev): see every Pi session on this PC, run several at once,
+A desktop app and local web console for the [Pi coding agent](https://pi.dev): see every Pi session on this PC, run several at once,
 file them into groups or nest them under each other, see what they cost, connect providers and API keys, edit Pi's
 settings and custom endpoints, manage MCP servers and skills, and take plugins for private features. Two themes, each
 with night mode: Neutral (the default) and nguyenlnp, the author's look; pick one on the Settings page.
@@ -19,8 +19,16 @@ npm install -g @earendil-works/pi-coding-agent
 
 You don't have to sign in to a provider first: the console's **Providers** tab can do that.
 
-**Desktop app.** Install it from the release page, or build it yourself (below). It starts the console's local
-server, opens it in a window, and stops the server when you quit. Node.js must be on `PATH`.
+**Desktop app.** Download it from [Releases](https://github.com/nguyenlnp/pi-console/releases), or build it yourself
+(below):
+
+- Windows x64: `Pi.Console_<version>_x64-setup.exe`. It installs for your user only, so it needs no admin rights.
+- macOS on Apple Silicon: the `.dmg`. There is no Intel build yet.
+- Linux x64: the `.deb` or the AppImage.
+
+The installers are not code-signed yet, so Windows SmartScreen (**More info**, then **Run anyway**) and macOS
+Gatekeeper warn before the first start. The app starts the console's local server, opens it in a window, and stops the
+server when you quit. Node.js must be on `PATH`.
 
 **From source, in a browser:**
 
@@ -76,9 +84,9 @@ that working copy instead, so `server/` changes apply without a rebuild. Debug b
 shell (`$SHELL -ilc`), because an app opened from the Finder or a desktop menu does not get it, and node and pi are
 usually installed in folders only that `PATH` has (Homebrew, nvm, `~/.local/bin`).
 
-**Platforms.** 0.1 is built and tested on Windows. The server, the browser UI and the macOS/Linux code paths (data
-folder, secret stores, bundle targets) are written for macOS and Linux and covered by tests with faked tools, but no
-macOS or Linux build has been run yet. Building the desktop app on Linux needs Tauri's system packages (WebKitGTK and
+**Platforms.** 0.1 is tested on Windows. The release workflow also builds the macOS (Apple Silicon) and Linux (x64)
+apps, but they have not been opened on those systems yet. CI runs the server tests and builds the browser UI on all
+three systems. The macOS and Linux code paths (data folder, secret stores) are covered by tests with faked tools. Building the desktop app on Linux needs Tauri's system packages (WebKitGTK and
 friends; see Tauri's prerequisites).
 
 **Updating:** the page is served from `dist/` and updates on reload, but the server only picks up `server/` changes
@@ -286,7 +294,8 @@ to be inside Pi's sessions folder; open-in-Explorer and open-link take only exis
 
 - `/tree` navigation inside a session (RPC `get_tree` is wired on the server, no UI yet).
 - Project-scope skills (`.pi/skills`, `.agents/skills` up the tree) are not listed.
-- macOS and Linux have not had a real build or secret-store run yet (see **Platforms**). Setting a provider's
+- The macOS and Linux apps are built but have not been run yet, and their secret stores have not been tried (see
+  **Platforms**). Setting a provider's
   environment variable for your user is Windows-only; on macOS and Linux the dialog says to put it in your shell
   profile.
 

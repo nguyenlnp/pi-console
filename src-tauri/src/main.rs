@@ -7,7 +7,7 @@
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::thread::sleep;
@@ -218,17 +218,45 @@ fn path_between_marks(out: &str, mark: &str) -> Option<String> {
     (!path.is_empty()).then(|| path.to_string())
 }
 
-fn start_server(dir: PathBuf) -> std::io::Result<Child> {
-    let logs = log_dir().ok_or_else(|| std::io::Error::other("no data folder"))?;
-    fs::create_dir_all(&logs)?;
-    let out = OpenOptions::new().create(true).append(true).open(logs.join("server.log"))?;
-    let err = out.try_clone()?;
+/// The server makes a new data folder private to this user, so a missing one is made by the server (server/prepare.mjs)
+/// before this shell opens its log there: a folder made here would only get its parent folder's permissions.
+fn prepare_data_dir(dir: &Path, data: &Path) -> Result<(), String> {
+    if data.exists() {
+        return Ok(());
+    }
+    let out = node_command(dir, "server/prepare.mjs")
+        .env("PI_CONSOLE_DATA", data)
+        .stdout(Stdio::null())
+        .output()
+        .map_err(|e| format!("could not start node: {e}"))?;
+    if out.status.success() {
+        return Ok(());
+    }
+    Err(format!("could not make the data folder {}: {}", data.display(), String::from_utf8_lossy(&out.stderr).trim()))
+}
+
+/// The server's log (stdout, stderr) in the data folder, which the server has made first if it was missing.
+fn open_log(dir: &Path, data: &Path) -> Result<(fs::File, fs::File), String> {
+    prepare_data_dir(dir, data)?;
+    let log = data.join("logs").join("server.log");
+    let open = || -> std::io::Result<(fs::File, fs::File)> {
+        fs::create_dir_all(data.join("logs"))?;
+        let out = OpenOptions::new().create(true).append(true).open(&log)?;
+        let err = out.try_clone()?;
+        Ok((out, err))
+    };
+    open().map_err(|e| format!("could not open {}: {e}", log.display()))
+}
+
+fn start_server(dir: PathBuf) -> Result<Child, String> {
+    let (out, err) = open_log(&dir, &data_dir().ok_or("no data folder")?)?;
+    node_command(&dir, "server/serve.mjs").stdout(out).stderr(err).spawn().map_err(|e| format!("could not start node: {e}"))
+}
+
+/// `node <script>` in the app's folder, without a console window, and on macOS and Linux with the login shell's PATH.
+fn node_command(dir: &Path, script: &str) -> Command {
     let mut cmd = Command::new("node");
-    cmd.arg("server/serve.mjs")
-        .current_dir(dir)
-        .stdin(Stdio::null())
-        .stdout(out)
-        .stderr(err);
+    cmd.arg(script).current_dir(dir).stdin(Stdio::null());
     if cfg!(not(windows)) {
         if let Some(login) = login_shell_path() {
             // also the PATH that finds node itself: Command looks the program up in the PATH set here
@@ -242,7 +270,7 @@ fn start_server(dir: PathBuf) -> std::io::Result<Child> {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
-    cmd.spawn()
+    cmd
 }
 
 /// Minimal HTTP call to our own loopback server (no extra crates needed).
@@ -327,7 +355,7 @@ fn connect(app: &tauri::App) -> Result<(Option<Child>, tauri::Url), String> {
             _ => {}
         }
     }
-    let child = if server_up() { None } else { Some(start_server(app_dir(app)?).map_err(|e| format!("could not start node: {e}"))?) };
+    let child = if server_up() { None } else { Some(start_server(app_dir(app)?)?) };
     let started = Instant::now();
     while !server_up() && started.elapsed() < Duration::from_secs(25) {
         sleep(Duration::from_millis(120));
@@ -390,7 +418,7 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{data_dir_from, hmac_sha256, parse_port, path_between_marks, DEFAULT_PORT};
+    use super::{data_dir_from, hmac_sha256, parse_port, path_between_marks, open_log, DEFAULT_PORT};
     use std::collections::HashMap;
     use std::path::PathBuf;
 
@@ -461,4 +489,30 @@ __M__", m).as_deref(), Some("/a:/b"), "printenv ends with a newline");
     }
 
     const NODE_VECTOR: &str = "8f222ecba5415cf9ec51faff5e0e2522559be632981624be3c9ef67e59434ded";
+
+    /// The shell opens its log inside the data folder, so a missing folder must be made (private) by the server first.
+    /// Needs node on PATH, as the app does.
+    #[test]
+    fn a_missing_data_folder_is_made_private_before_the_log_goes_in() {
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+        let root = std::env::temp_dir().join(format!("pi-console-prepare-{}", std::process::id()));
+        let data = root.join("data");
+        drop(open_log(&repo, &data).expect("the log opens"));
+        assert!(data.join("logs").join("server.log").is_file());
+        assert!(data.join("token").is_file(), "the data folder was made by the server (server/prepare.mjs), with its token");
+        let why = "the data folder must be made private by prepare_data_dir before logs/ is created";
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&data).unwrap().permissions().mode() & 0o777, 0o700, "{why}");
+        }
+        #[cfg(windows)]
+        {
+            let acl = std::process::Command::new("icacls").arg(&data).output().unwrap();
+            let acl = String::from_utf8_lossy(&acl.stdout);
+            assert!(!acl.contains("(I)"), "{why}:\n{acl}");
+        }
+        drop(open_log(&repo, &data).expect("an existing folder is used as it is"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
