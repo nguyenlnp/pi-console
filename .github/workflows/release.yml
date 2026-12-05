@@ -1,0 +1,49 @@
+name: Release
+
+# A tag like v0.1.0 builds the desktop app on each OS and attaches the installers to a draft release.
+# The draft is published by hand after a check.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: System packages for the desktop app
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm test
+      # a public build carries no plugin UI and no path of the machine that built it
+      - name: No plugins or source folder in a public build
+        shell: bash
+        run: test -z "${PI_CONSOLE_PLUGINS+set}" && test -z "${PI_CONSOLE_SOURCE_DIR+set}"
+      # tauri build runs beforeBuildCommand: the UI (no plugins here) and THIRD_PARTY_NOTICES.md for this OS
+      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # action-v1.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Pi Console ${{ github.ref_name }}
+          releaseBody: See CHANGELOG.md for what changed. The installers are not code-signed yet.
+          releaseDraft: true
+          prerelease: false

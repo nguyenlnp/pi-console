@@ -1,0 +1,7 @@
+node_modules
+dist
+src-tauri/target
+src-tauri/gen
+*.tmp
+# generated for each OS by scripts/notices.mjs when the desktop app is built
+THIRD_PARTY_NOTICES.md

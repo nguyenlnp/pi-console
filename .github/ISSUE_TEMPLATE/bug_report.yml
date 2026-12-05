@@ -1,0 +1,57 @@
+name: Bug report
+description: Something in Pi Console does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems: please report them privately instead (Security tab > Report a vulnerability).
+        Before you paste logs or screenshots, check they hold no API keys, access links (`#token=...`) or private session text.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Pi Console version or commit
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How you run it
+      options:
+        - Desktop app
+        - Browser (npm start / npm run dev)
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS and version
+      placeholder: Windows 11 24H2, macOS 15, Ubuntu 24.04, ...
+    validations:
+      required: true
+  - type: input
+    id: pi
+    attributes:
+      label: Pi version and Node.js version
+      placeholder: pi 1.8.0, node 22.19.0
+  - type: textarea
+    id: log
+    attributes:
+      label: Server log or console errors
+      description: Desktop app, logs/server.log in the data folder; browser, the terminal running npm start or npm run dev. Remove anything private first.
+      render: text

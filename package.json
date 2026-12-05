@@ -1,0 +1,38 @@
+{
+  "name": "pi-console",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "author": "nguyenlnp",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "description": "Unofficial desktop console for the Pi coding agent: live sessions, nesting, MCP servers, skills, and plugins.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:public": "tsc --noEmit && vite build --mode public",
+    "start": "node server/serve.mjs",
+    "link": "node server/link.mjs",
+    "test": "node --test \"server/*.test.mjs\"",
+    "typecheck": "tsc --noEmit",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@fontsource/plus-jakarta-sans": "^5.3.0",
+    "dompurify": "^3.5.1",
+    "marked": "^18.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}

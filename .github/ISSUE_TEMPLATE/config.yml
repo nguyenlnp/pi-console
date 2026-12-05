@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Pi itself
+    url: https://pi.dev
+    about: Problems with the Pi coding agent itself (models, tools, the terminal UI) belong to the Pi project.
