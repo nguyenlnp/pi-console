@@ -38,7 +38,7 @@ jobs:
         shell: bash
         run: test -z "${PI_CONSOLE_PLUGINS+set}" && test -z "${PI_CONSOLE_SOURCE_DIR+set}"
       # tauri build runs beforeBuildCommand: the UI (no plugins here) and THIRD_PARTY_NOTICES.md for this OS
-      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # action-v1.0.0
+      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # action-v1.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
